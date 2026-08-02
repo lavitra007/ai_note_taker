@@ -1,0 +1,25 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, CheckSquare, CircleHelp, FileText, Gavel, Lightbulb, Tags } from "lucide-react";
+import { DeleteNoteButton } from "@/components/delete-note-button";
+import { StatusBadge } from "@/components/status-badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getNote } from "@/lib/notes/repository";
+import { formatDate } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+type SectionProps = { title: string; icon: React.ReactNode; items: string[]; empty: string };
+
+function ListSection({ title, icon, items, empty }: SectionProps) {
+  return <Card><CardHeader className="flex-row items-center gap-2 space-y-0"><span className="text-primary">{icon}</span><CardTitle>{title}</CardTitle></CardHeader><CardContent>{items.length ? <ul className="space-y-3">{items.map((item, index) => <li className="flex gap-3 text-sm leading-6" key={`${item}-${index}`}><span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />{item}</li>)}</ul> : <p className="text-sm text-muted-foreground">{empty}</p>}</CardContent></Card>;
+}
+
+export default async function NoteDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const note = await getNote((await params).id).catch(() => null);
+  if (!note) notFound();
+  const analysis = note.analysis;
+  const sourceLabel = note.source_type === "text" ? "Source text" : "Transcript";
+
+  return <main className="mx-auto min-h-screen max-w-5xl px-6 py-8 sm:px-10"><header className="flex items-center justify-between gap-4"><Link href="/notes" className="inline-flex items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"><ArrowLeft className="size-4" />All notes</Link><DeleteNoteButton id={note.id} redirectAfterDelete /></header><section className="mt-12"><div className="flex flex-wrap items-center gap-3"><StatusBadge status={note.status} /><span className="text-sm text-muted-foreground">{formatDate(note.created_at)}</span></div><h1 className="mt-4 max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">{note.title}</h1>{note.status === "failed" && <div className="mt-6 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-red-200">Processing failed: {note.error_message ?? "Unknown error"}</div>}{note.status === "processing" && <div className="mt-6 rounded-xl border bg-card p-5 text-sm text-muted-foreground">Your {note.source_type === "text" ? "text" : "recording"} is still being analyzed. Refresh this page in a moment.</div>}</section>{analysis && <section className="mt-10 space-y-5"><Card><CardHeader><CardTitle className="flex items-center gap-2"><Lightbulb className="size-5 text-primary" />Summary</CardTitle></CardHeader><CardContent><p className="whitespace-pre-line leading-7 text-muted-foreground">{analysis.summary}</p><div className="mt-5 flex flex-wrap gap-2">{analysis.keywords.map((keyword) => <span key={keyword} className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">{keyword}</span>)}</div></CardContent></Card><Card className="border-primary/30 bg-primary/5"><CardHeader><CardTitle className="flex items-center gap-2"><Lightbulb className="size-5 text-primary" />Simply explained</CardTitle></CardHeader><CardContent><p className="leading-7 text-muted-foreground">{analysis.simplifiedExplanation}</p></CardContent></Card><div className="grid gap-5 md:grid-cols-2"><ListSection title="Key points" icon={<FileText className="size-5" />} items={analysis.keyPoints} empty="No key points identified." /><ListSection title="Action items" icon={<CheckSquare className="size-5" />} items={analysis.actionItems} empty="No action items identified." /><ListSection title="Decisions" icon={<Gavel className="size-5" />} items={analysis.decisions} empty="No decisions identified." /><ListSection title="Open questions" icon={<CircleHelp className="size-5" />} items={analysis.questions} empty="No open questions identified." /></div><Card><CardHeader><CardTitle className="flex items-center gap-2"><Tags className="size-5 text-primary" />Flashcards</CardTitle></CardHeader><CardContent>{analysis.flashcards.length ? <div className="grid gap-3 sm:grid-cols-2">{analysis.flashcards.map((card, index) => <div key={`${card.question}-${index}`} className="rounded-lg border bg-muted/30 p-4"><p className="text-xs font-medium uppercase tracking-wide text-primary">Question</p><p className="mt-1 font-medium">{card.question}</p><p className="mt-4 text-xs font-medium uppercase tracking-wide text-muted-foreground">Answer</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{card.answer}</p></div>)}</div> : <p className="text-sm text-muted-foreground">No flashcards were generated.</p>}</CardContent></Card><Card><CardHeader><CardTitle>{sourceLabel}</CardTitle></CardHeader><CardContent><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{note.transcript}</p></CardContent></Card></section>}</main>;
+}
